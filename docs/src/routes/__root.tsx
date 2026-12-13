@@ -4,8 +4,8 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import appCss from "@/styles/app.css?url";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
+import appCss from "@/styles/app.css?url";
 
 const SITE_URL = "https://better-activity.com";
 const TITLE = "Better Activity — Type-safe audit logging for TypeScript";
@@ -38,6 +38,7 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "icon", href: "/mark.svg" },
       { rel: "canonical", href: SITE_URL },
     ],
   }),
@@ -46,7 +47,7 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   return (
-    <html suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

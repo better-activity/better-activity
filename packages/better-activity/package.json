@@ -68,7 +68,7 @@
     "url": "https://github.com/better-activity/better-activity.git",
     "directory": "packages/better-activity"
   },
-  "homepage": "https://github.com/better-activity/better-activity#readme",
+  "homepage": "https://better-activity.com/",
   "engines": {
     "node": ">=18"
   },
