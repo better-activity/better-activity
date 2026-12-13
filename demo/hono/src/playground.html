@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Event metadata · better-activity</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #191c27;
+      background: #f7f8fa;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(960px, 92%);
+      margin: auto;
+    }
+    header,
+    nav,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 22px 0;
+      border-bottom: 1px solid #dde0e7;
+      font-weight: 650;
+    }
+    header svg {
+      color: #434bea;
+    }
+    small {
+      margin-left: auto;
+      color: #586074;
+      font-weight: 500;
+    }
+    h1 {
+      margin: 44px 0 6px;
+      font-size: clamp(32px, 5vw, 48px);
+      letter-spacing: -0.05em;
+      line-height: 1.15;
+    }
+    p {
+      margin: 0 0 26px;
+      color: #565f70;
+    }
+    button,
+    a {
+      font: 600 14px system-ui;
+      cursor: pointer;
+      color: #414bc9;
+    }
+    button {
+      padding: 10px 15px;
+      background: white;
+      border: 1px solid #d8dce6;
+      border-radius: 8px;
+    }
+    button:hover {
+      background: #f1f2ff;
+    }
+    button[aria-pressed="true"] {
+      border-color: #494fec;
+      background: #ededff;
+    }
+    section {
+      background: white;
+      border: 1px solid #dfe2e9;
+      border-radius: 14px;
+      margin: 18px 0;
+      overflow: hidden;
+    }
+    article,
+    aside {
+      padding: 22px;
+    }
+    label,
+    strong {
+      font-size: 14px;
+      font-weight: 650;
+    }
+    code,
+    textarea,
+    pre {
+      font:
+        14px/1.65 ui-monospace,
+        monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    aside {
+      background: #202337;
+      color: #e5e7ff;
+    }
+    aside strong {
+      color: #adb6ff;
+    }
+    pre {
+      margin: 12px 0 0;
+    }
+    textarea {
+      width: 100%;
+      min-height: 162px;
+      padding: 14px;
+      resize: vertical;
+      margin: 12px 0;
+      border: 1px solid #ced3df;
+      border-radius: 8px;
+      color: #272c42;
+    }
+    .row {
+      justify-content: space-between;
+    }
+    #save {
+      background: #414ae1;
+      color: white;
+      border-color: transparent;
+    }
+    #save:hover {
+      background: #333ac3;
+    }
+    #save:disabled {
+      opacity: 0.6;
+    }
+    #status {
+      color: #536078;
+    }
+    #status.ok {
+      color: #007752;
+    }
+    #status.error {
+      color: #b32e31;
+    }
+    #result {
+      max-height: 350px;
+      overflow: auto;
+    }
+    footer {
+      padding-bottom: 34px;
+      justify-content: space-between;
+    }
+    @media (min-width: 760px) {
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .grid article + article {
+        border-left: 1px solid #dfe2e9;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <path
+          d="M1 15h6l4-11 6 20 4-12 2 3h4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linejoin="round"
+        /></svg
+      >better-activity <small>{{storage}}</small>
+    </header>
+    <h1>Event metadata</h1>
+    <p>
+      Choose a schema, edit the metadata and save an event to see what the
+      server accepts.
+    </p>
+    <nav aria-label="Event schema">
+      <button id="user">Zod · user.created</button>
+      <button id="post">ArkType · post.published</button>
+    </nav>
+    <section>
+      <aside>
+        <strong>Entity schema</strong>
+        <pre id="schema"></pre>
+      </aside>
+      <div class="grid">
+        <article>
+          <div class="row">
+            <label for="metadata">Metadata</label
+            ><button id="example">Load invalid example</button>
+          </div>
+          <textarea id="metadata" spellcheck="false"></textarea>
+          <div class="row">
+            <code>POST /demo/activity</code
+            ><button id="save">Save event →</button>
+          </div>
+        </article>
+        <article aria-live="polite">
+          <strong id="status">Response</strong>
+          <pre id="result"></pre>
+        </article>
+      </div>
+    </section>
+    <footer>
+      <code id="hint"></code
+      ><a href="/demo/activity" target="_blank" rel="noopener"
+        >View saved events ↗</a
+      >
+    </footer>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const examples = {
+      user: {
+        action: "created",
+        schema:
+          'metadata: z.object({\n  email: z.email().toLowerCase(),\n  role: z.enum(["admin", "member"]).default("member"),\n  ip: z.string().optional(),\n}).optional()',
+        valid: { email: "Alice@example.com" },
+        invalid: { email: "Alice", role: "owner" },
+        hint: 'Zod lowercases email and defaults role to "member".',
+      },
+      post: {
+        action: "published",
+        schema:
+          'metadata: type({\n  title: "string > 0",\n  "tags?": "string[]",\n})',
+        valid: { title: "Hello World", tags: ["intro"] },
+        invalid: { title: "", tags: [42] },
+        hint: "ArkType requires a nonempty title and checks each tag.",
+      },
+    };
+    let entity, invalid;
+    function show(status, text, state = "") {
+      byId("status").textContent = status;
+      byId("status").className = state;
+      byId("result").textContent = text;
+    }
+    function select(key, bad = false) {
+      entity = key;
+      invalid = bad;
+      const demo = examples[key];
+      for (const id of Object.keys(examples))
+        byId(id).setAttribute("aria-pressed", String(id === key));
+      byId("schema").textContent = demo.schema;
+      byId("metadata").value = JSON.stringify(
+        bad ? demo.invalid : demo.valid,
+        null,
+        2,
+      );
+      byId("example").textContent = bad
+        ? "Load valid example"
+        : "Load invalid example";
+      byId("hint").textContent = demo.hint;
+      show(
+        "Response",
+        "Save an event to see the stored record or validation issues.",
+      );
+    }
+    for (const key of Object.keys(examples))
+      byId(key).onclick = () => select(key);
+    byId("example").onclick = () => select(entity, !invalid);
+    byId("save").onclick = async () => {
+      let metadata;
+      try {
+        metadata = JSON.parse(byId("metadata").value);
+      } catch (err) {
+        return show("Invalid JSON", err.message, "error");
+      }
+      const controls = document.querySelectorAll("button, textarea");
+      controls.forEach((control) => (control.disabled = true));
+      show("Saving…", "");
+      try {
+        const response = await fetch("/demo/activity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            entity,
+            entityId: entity + "_1",
+            action: examples[entity].action,
+            metadata,
+          }),
+        });
+        const text = await response.text();
+        const output = response.headers
+          .get("content-type")
+          ?.includes("application/json")
+          ? JSON.stringify(JSON.parse(text), null, 2)
+          : text;
+        show(
+          response.status +
+            (response.ok ? " · Event saved" : " · Event rejected"),
+          output,
+          response.ok ? "ok" : "error",
+        );
+      } catch (err) {
+        show("Request failed", err.message, "error");
+      } finally {
+        controls.forEach((control) => (control.disabled = false));
+      }
+    };
+    select("user");
+  </script>
+</html>

@@ -2,10 +2,10 @@
  * Public type surface for `better-activity`.
  *
  * The library's value-add over a generic audit-log table is type-safe,
- * per-entity action / metadata constraints. Everything below is purely
- * type-level — no runtime overhead.
+ * per-entity action / metadata constraints.
  */
 
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { AdapterFactoryCreator, DBAdapter } from "./adapter";
 
 // ---------------------------------------------------------------------------
@@ -16,28 +16,25 @@ import type { AdapterFactoryCreator, DBAdapter } from "./adapter";
  * A single entity definition.
  *
  * - `actions` constrains the `action` field of `save()` calls.
- * - `metadata` is a type-only brand: pass an empty object cast to the type
- *   you want metadata to have for this entity, e.g.
- *
- *   ```ts
- *   user: {
- *     actions: ["logged_in"],
- *     metadata: {} as { ip: string; userAgent: string },
- *   }
- *   ```
+ * - `metadata` accepts a Standard Schema or a type-only object brand.
  */
 export interface EntityConfig<
   TActions extends readonly string[] = readonly string[],
-  TMetadata = Record<string, unknown>,
+  TMetadata = Record<string, unknown> | StandardSchemaV1,
 > {
   readonly actions: TActions;
-  /** Type-only brand. The runtime value is ignored. */
+  /** Schemas validate writes. Plain objects only provide a type. */
   readonly metadata?: TMetadata;
   /** Optional human-readable description (used by `describe()`). */
   readonly description?: string;
 }
 
 export type EntitiesConfig = Record<string, EntityConfig>;
+
+export function isMetadataSchema(value: unknown): value is StandardSchemaV1 {
+  const props = (value as StandardSchemaV1 | undefined)?.["~standard"];
+  return props?.version === 1 && typeof props.validate === "function";
+}
 
 /**
  * Define an entity. Convenience helper that preserves the `const`-ness of
@@ -53,6 +50,7 @@ export function defineEntity<
 }): EntityConfig<TActions, TMetadata> {
   return {
     actions: config.actions,
+    ...(isMetadataSchema(config.metadata) && { metadata: config.metadata }),
     description: config.description,
   } as EntityConfig<TActions, TMetadata>;
 }
@@ -71,13 +69,44 @@ export type ActionOf<E extends EntitiesConfig, K extends keyof E> =
       : string
     : string;
 
-/** Metadata type for entity `K`. Falls back to `Record<string, unknown>`. */
-export type MetadataOf<E extends EntitiesConfig, K extends keyof E> =
+type MetadataConfig<E extends EntitiesConfig, K extends keyof E> =
   E[K] extends EntityConfig<infer _, infer M>
-    ? unknown extends M
+    ? Record<string, unknown> | StandardSchemaV1 extends M
       ? Record<string, unknown>
       : M
     : Record<string, unknown>;
+
+type SchemaInput<M> = M extends StandardSchemaV1
+  ? StandardSchemaV1.InferInput<M>
+  : M;
+type SchemaOutput<M> = M extends StandardSchemaV1
+  ? StandardSchemaV1.InferOutput<M>
+  : M;
+
+/** Metadata accepted by save and saveMany, before schema transforms. */
+export type MetadataInputOf<
+  E extends EntitiesConfig,
+  K extends keyof E,
+> = SchemaInput<MetadataConfig<E, K>>;
+
+/** Metadata after schema transforms. */
+export type MetadataOf<
+  E extends EntitiesConfig,
+  K extends keyof E,
+> = SchemaOutput<MetadataConfig<E, K>>;
+
+// Missing metadata is stored as null, including undefined schema outputs.
+type StoredMetadata<M> = M extends StandardSchemaV1
+  ?
+      | Exclude<SchemaOutput<M>, undefined>
+      | (undefined extends SchemaOutput<M> ? null : never)
+  : M | null;
+
+type MetadataField<M> = M extends StandardSchemaV1
+  ? undefined extends SchemaInput<M>
+    ? { metadata?: SchemaInput<M> }
+    : { metadata: SchemaInput<M> }
+  : { metadata?: M | null };
 
 /** Union of all action names across all entities. */
 export type AnyAction<E extends EntitiesConfig> = {
@@ -89,46 +118,51 @@ export type AnyAction<E extends EntitiesConfig> = {
 // ---------------------------------------------------------------------------
 
 /**
- * A persisted activity event. Generic over entity name + entities config
- * so consumers get a fully-typed `action` field.
+ * Distribute over entity names so narrowing an event by entity also
+ * narrows its action and metadata, including in mixed batches.
  */
-export interface ActivityRecord<
+export type ActivityRecord<
   E extends EntitiesConfig = EntitiesConfig,
   K extends EntityName<E> = EntityName<E>,
-> {
-  id: string;
-  entity: K;
-  entityId: string;
-  action: ActionOf<E, K>;
-  actorId: string | null;
-  actorType: string | null;
-  metadata: MetadataOf<E, K> | null;
-  ip: string | null;
-  userAgent: string | null;
-  /** Free-form correlation id for tracing. */
-  requestId: string | null;
-  createdAt: Date;
-}
+> =
+  K extends EntityName<E>
+    ? {
+        id: string;
+        entity: K;
+        entityId: string;
+        action: ActionOf<E, K>;
+        actorId: string | null;
+        actorType: string | null;
+        metadata: StoredMetadata<MetadataConfig<E, K>>;
+        ip: string | null;
+        userAgent: string | null;
+        /** Free-form correlation id for tracing. */
+        requestId: string | null;
+        createdAt: Date;
+      }
+    : never;
 
 /** Input shape for `activity.save()`. */
-export interface SaveInput<
+export type SaveInput<
   E extends EntitiesConfig,
   K extends EntityName<E> = EntityName<E>,
-> {
-  entity: K;
-  entityId: string;
-  action: ActionOf<E, K>;
-  actorId?: string | null;
-  actorType?: string | null;
-  metadata?: MetadataOf<E, K> | null;
-  ip?: string | null;
-  userAgent?: string | null;
-  requestId?: string | null;
-  /** Override the auto-generated id. */
-  id?: string;
-  /** Override the auto-generated createdAt. */
-  createdAt?: Date;
-}
+> =
+  K extends EntityName<E>
+    ? {
+        entity: K;
+        entityId: string;
+        action: ActionOf<E, K>;
+        actorId?: string | null;
+        actorType?: string | null;
+        ip?: string | null;
+        userAgent?: string | null;
+        requestId?: string | null;
+        /** Override the auto-generated id. */
+        id?: string;
+        /** Override the auto-generated createdAt. */
+        createdAt?: Date;
+      } & MetadataField<MetadataConfig<E, K>>
+    : never;
 
 // ---------------------------------------------------------------------------
 // Query inputs
@@ -281,13 +315,13 @@ export interface BetterActivityOptions<
 export interface BetterActivity<E extends EntitiesConfig = EntitiesConfig> {
   /** Persist a single event. */
   save<K extends EntityName<E>>(
-    input: SaveInput<E, K>,
+    input: SaveInput<E> & { entity: K },
   ): Promise<ActivityRecord<E, K>>;
 
   /** Persist many events in one round trip. */
-  saveMany(inputs: Array<SaveInput<E, EntityName<E>>>): Promise<
-    Array<ActivityRecord<E, EntityName<E>>>
-  >;
+  saveMany(
+    inputs: Array<SaveInput<E, EntityName<E>>>,
+  ): Promise<Array<ActivityRecord<E, EntityName<E>>>>;
 
   /** List events. Filter + sort + offset pagination. */
   list<K extends EntityName<E>>(
@@ -308,7 +342,9 @@ export interface BetterActivity<E extends EntitiesConfig = EntitiesConfig> {
   ): Promise<ActivityRecord<E, K>[]>;
 
   /** Count events matching a filter. */
-  count(input?: Omit<ListInput<E, EntityName<E>>, "limit" | "offset" | "sortBy">): Promise<number>;
+  count(
+    input?: Omit<ListInput<E, EntityName<E>>, "limit" | "offset" | "sortBy">,
+  ): Promise<number>;
 
   /** Delete events. Use with care — audit logs are usually append-only. */
   purge(input: {

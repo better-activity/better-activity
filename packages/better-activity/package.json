@@ -1,6 +1,6 @@
 {
   "name": "better-activity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A fully-typed activity / audit log library for TypeScript.",
   "license": "MIT",
   "author": "Dan Zabrotski",
@@ -94,9 +94,11 @@
     "@types/node": "^20.12.0",
     "@types/pg": "^8.11.6",
     "@vitest/coverage-v8": "2.1.9",
+    "arktype": "^2.2.10",
     "tsup": "^8.3.0",
     "typescript": "5.9.2",
-    "vitest": "^2.1.4"
+    "vitest": "^2.1.4",
+    "zod": "4.4.3"
   },
   "peerDependencies": {
     "@prisma/client": "^5.0.0 || ^6.0.0 || ^7.0.0",
@@ -129,5 +131,8 @@
     "pg": {
       "optional": true
     }
+  },
+  "dependencies": {
+    "@standard-schema/spec": "1.1.0"
   }
 }

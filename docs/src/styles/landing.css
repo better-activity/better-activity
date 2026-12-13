@@ -1499,3 +1499,301 @@
     }
   }
 }
+
+.landing {
+  & .type-safety {
+    border-bottom: 1px solid var(--line);
+    margin-top: 104px;
+    padding: 16px 0 108px;
+  }
+  & .safety-layout {
+    display: grid;
+    grid-template-columns: 40% 54%;
+    justify-content: space-between;
+    align-items: center;
+  }
+  & .safety-copy h2 {
+    font-size: clamp(35px, 3.85vw, 50px);
+  }
+  & .safety-copy h2 span {
+    color: #ff9965;
+  }
+  & .safety-copy p {
+    max-width: 390px;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.6;
+    margin: 19px 0 26px;
+    text-wrap: pretty;
+  }
+  & .safety-copy p code {
+    font-size: 0.9em;
+    color: #eee;
+  }
+  & .safety-copy a,
+  & .safety-presets button {
+    display: flex;
+    align-items: center;
+    font-weight: 500;
+    gap: 11px;
+  }
+  & .safety-copy a {
+    width: fit-content;
+    margin-top: 25px;
+  }
+  & .safety-copy a:hover,
+  & .safety-presets [aria-pressed="true"] svg {
+    color: var(--accent);
+  }
+  & .safety-presets {
+    max-width: 360px;
+    display: grid;
+    border-left: 1px solid #ffffff2b;
+  }
+  & .safety-presets button {
+    margin-left: -1px;
+    padding: 13px 16px;
+    color: var(--muted);
+    border-left: 2px solid transparent;
+  }
+  & .safety-presets button:hover {
+    color: white;
+    background: #ffffff06;
+  }
+  & .safety-presets [aria-pressed="true"] {
+    color: white;
+    border-color: var(--accent);
+    background: linear-gradient(90deg, #ff763f1c, #ff763f03);
+  }
+  & .safety-presets code {
+    margin-left: auto;
+    font-size: 13px;
+  }
+  & .safety-studio {
+    min-width: 0;
+    position: relative;
+    isolation: isolate;
+  }
+  & .safety-studio:before {
+    content: "";
+    position: absolute;
+    inset: -15% -18%;
+    z-index: -1;
+    background: radial-gradient(#ffad7e4d 0.8px, transparent 1px) 0 0 / 17px
+      17px;
+    mask-image: radial-gradient(ellipse, black 45%, transparent 73%);
+    pointer-events: none;
+  }
+  & .schema-panel {
+    border: 1px solid #ffffff29;
+    border-radius: 16px;
+    background: #101011;
+    box-shadow:
+      0 24px 64px #0009,
+      0 0 0 6px #ffffff08,
+      0 0 76px #ff682411;
+    overflow: hidden;
+  }
+  & .schema-switch {
+    position: absolute;
+    inset: 9px 50% auto auto;
+    transform: translateX(50%);
+    display: flex;
+    padding: 3px;
+    border-radius: 8px;
+    background: #09090a;
+    border: 1px solid var(--line);
+  }
+  & .schema-switch button {
+    font-size: 12px;
+    font-weight: 550;
+    padding: 4px 14px;
+    color: var(--muted);
+    border-radius: 5px;
+  }
+  & .schema-switch button:hover {
+    color: white;
+  }
+  & .schema-switch [aria-pressed="true"] {
+    color: white;
+    background: #29292b;
+    box-shadow: inset 0 0 0 1px #ffffff14;
+  }
+  & .schema-panel .bar {
+    height: 54px;
+  }
+  & .schema-panel pre {
+    padding: 20px 0;
+    font-size: clamp(12px, 1.2vw, 14px);
+    line-height: 1.9;
+  }
+  & .type-flow {
+    display: grid;
+    grid-template-columns: 37% 26% 37%;
+    align-items: center;
+    text-align: center;
+    background:
+      radial-gradient(ellipse at center, #ff783a0e, transparent 68%), #0c0c0d;
+    border-block: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 13px;
+    padding: 23px 0;
+  }
+  & .type-flow output {
+    overflow-wrap: anywhere;
+  }
+  & .type-flow code {
+    color: #c5a4fb;
+  }
+  & .type-flow output,
+  & .amount-field {
+    display: flex;
+    width: fit-content;
+    max-width: 94%;
+    margin: 9px auto 0;
+    align-items: center;
+    height: 42px;
+    font: 500 21px var(--mono);
+    color: #8ebfff;
+  }
+  & .amount-field {
+    padding: 0 11px;
+    background: #181819;
+    border: 1px solid #ffffff2b;
+    border-radius: 7px;
+    color: #94dab4;
+    cursor: text;
+  }
+  & .amount-field:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  & .amount-field input {
+    min-width: 0;
+    font: inherit;
+    outline: none;
+  }
+  & .amount-field svg {
+    flex-shrink: 0;
+    margin-left: 8px;
+    color: var(--muted);
+  }
+  & .type-path {
+    display: flex;
+    align-items: center;
+    color: var(--accent);
+  }
+  & .type-path:before,
+  & .type-path:after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: linear-gradient(90deg, #ff763f28, currentColor);
+  }
+  & .type-path:after {
+    transform: rotate(180deg);
+  }
+  & .type-path span {
+    display: grid;
+    place-items: center;
+    border: 1px solid #ff763f66;
+    background: #231711;
+    box-shadow: 0 0 26px #ff763f27;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+  }
+  & .safety-status {
+    display: flex;
+    align-items: center;
+    min-height: 66px;
+    padding: 10px 22px;
+    gap: 10px;
+    color: #78dfae;
+    font-size: 13px;
+  }
+  & .safety-status svg {
+    flex-shrink: 0;
+  }
+  & .safety-status strong {
+    font-weight: 520;
+  }
+  & .safety-status span {
+    color: #bbbbc1;
+    margin-left: 12px;
+    font: 12px var(--mono);
+    overflow-wrap: anywhere;
+  }
+  & .safety-status[data-error="true"],
+  & .type-flow[data-error="true"] :is(.type-path, .amount-field) {
+    color: #ff9289;
+  }
+  & .safety-status[data-error="true"] span {
+    display: block;
+    margin: 3px 0 0;
+  }
+}
+@media (max-width: 850px) {
+  .landing {
+    & .type-safety {
+      margin-top: 72px;
+      padding-bottom: 72px;
+    }
+    & .safety-layout {
+      grid-template-columns: minmax(0, 600px);
+      justify-content: center;
+      gap: 35px;
+    }
+    & .safety-copy {
+      display: contents;
+    }
+    & .safety-copy a {
+      grid-row: 4;
+      margin: 0;
+    }
+    & .safety-copy p {
+      margin-bottom: 0;
+      max-width: none;
+    }
+    & .safety-presets {
+      max-width: none;
+    }
+  }
+}
+@media (max-width: 540px) {
+  .landing {
+    & .schema-panel pre {
+      font-size: clamp(10px, 2.9vw, 13px);
+    }
+    & .schema-panel .code-line:before {
+      width: 25px;
+    }
+    & .schema-switch {
+      right: 44%;
+    }
+    & .schema-switch button {
+      padding-inline: 9px;
+    }
+    & .schema-panel .bar {
+      font-size: 11px;
+      gap: 6px;
+      padding-left: 10px;
+    }
+    & .safety-status {
+      padding-inline: 13px;
+      min-height: 82px;
+    }
+    & .safety-status span {
+      display: block;
+      margin: 3px 0 0;
+    }
+    & .type-flow {
+      font-size: 11px;
+      grid-template-columns: 40% 20% 40%;
+    }
+    & .amount-field,
+    & .type-flow output {
+      font-size: 16px;
+    }
+  }
+}

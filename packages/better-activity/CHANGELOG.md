@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Validate event metadata with Standard Schema v1, including Zod and ArkType.
+- Infer schema inputs for writes and transformed outputs for saved events. Narrow mixed batches by entity.
+- Inspect validation failures with `MetadataValidationError.issues`. Existing type-only metadata remains optional.
+
 ## 0.1.0 — 2026-05-14
 
 Initial release.

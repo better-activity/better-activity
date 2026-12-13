@@ -24,6 +24,7 @@ export type {
   EntityName,
   HookContext,
   ListInput,
+  MetadataInputOf,
   MetadataOf,
   PaginateInput,
   PaginateResult,
@@ -65,6 +66,7 @@ export { applyRedaction, REDACTED_VALUE } from "./redact";
 export {
   BetterActivityError,
   HookAbortedError,
+  MetadataValidationError,
   UnknownActionError,
   UnknownEntityError,
 } from "./errors";

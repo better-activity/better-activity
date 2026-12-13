@@ -107,6 +107,47 @@ const user = defineEntity({
 });
 ```
 
+## Validate event metadata
+
+Pass a Standard Schema v1 validator directly to `metadata`. Each action on
+the entity shares that schema. You can use Zod, ArkType, or any compatible
+validator. Install only the libraries you use.
+
+```ts
+import { betterActivity, defineEntity } from "better-activity";
+import { type } from "arktype";
+import { z } from "zod";
+
+const activity = betterActivity({
+  database,
+  entities: {
+    order: {
+      actions: ["paid"],
+      metadata: z.object({ amount: z.string().regex(/^\d+$/).transform(Number) }),
+    },
+    user: defineEntity({
+      actions: ["joined"],
+      metadata: type({ name: "string > 0" }),
+    }),
+  },
+});
+
+const event = await activity.save({
+  entity: "order",
+  entityId: "o1",
+  action: "paid",
+  metadata: { amount: "42" }, // input must be a string
+});
+
+event.metadata.amount.toFixed(2); // output is a number
+```
+
+`save` and `saveMany` require metadata unless the schema accepts
+`undefined`. They validate after `beforeSave` hooks and before redaction,
+including asynchronous checks and transforms. A validation failure throws
+`MetadataValidationError` with `entity`, `action`, and `issues`. If any
+event fails validation, the batch is never sent to the database.
+
 ## API
 
 ### `betterActivity(options)`
