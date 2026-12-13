@@ -5,10 +5,12 @@
     "drizzle:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "arktype": "2.2.10",
     "better-activity": "../../packages/better-activity",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.12.18",
-    "pg": "^8.20.0"
+    "pg": "^8.20.0",
+    "zod": "4.4.3"
   },
   "devDependencies": {
     "@types/bun": "latest",

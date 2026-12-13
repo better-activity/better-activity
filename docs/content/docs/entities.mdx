@@ -35,37 +35,69 @@ of how `betterActivity()` is generic-typed. That literal tuple is what
 makes `save({ entity: "user", action: "..." })` autocomplete and reject
 typos.
 
-## Per-entity metadata types
+## Validate event metadata
 
-The `metadata` field is a **type-only brand**. The runtime value is
-ignored — you cast an empty object to the shape you want metadata to have
-for this entity:
+Pass a Standard Schema v1 validator directly to `metadata`. Each action on
+the entity shares that schema. You can use Zod, ArkType, or any compatible
+validator. Install only the libraries you use.
 
 ```ts
-entities: {
-  user: {
-    actions: ["logged_in"],
-    metadata: {} as { ip: string; userAgent: string },
+import { betterActivity, defineEntity } from "better-activity";
+import { type } from "arktype";
+import { z } from "zod";
+
+const activity = betterActivity({
+  database,
+  entities: {
+    order: {
+      actions: ["paid"],
+      metadata: z.object({ amount: z.string().regex(/^\d+$/).transform(Number) }),
+    },
+    user: defineEntity({
+      actions: ["joined"],
+      metadata: type({ name: "string > 0" }),
+    }),
   },
-}
-```
-
-Now `save({ entity: "user", ... })` requires `metadata` of that shape, and
-the returned record's `metadata` is correctly narrowed:
-
-```ts
-const event = await activity.save({
-  entity: "user",
-  entityId: "u1",
-  action: "logged_in",
-  metadata: { ip: "1.2.3.4", userAgent: "Firefox" },
 });
 
-event.metadata.ip; // string | undefined — typed
+const event = await activity.save({
+  entity: "order",
+  entityId: "o1",
+  action: "paid",
+  metadata: { amount: "42" }, // input must be a string
+});
+
+event.metadata.amount.toFixed(2); // output is a number
 ```
 
-Without a `metadata` brand, the field falls back to
-`Record<string, unknown>` for that entity.
+`save` and `saveMany` require metadata unless the schema accepts
+`undefined`. They validate after `beforeSave` hooks and before redaction,
+including asynchronous checks and transforms. A validation failure throws
+`MetadataValidationError` with `entity`, `action`, and `issues`. If any
+event fails validation, the batch is never sent to the database.
+
+Use `MetadataInputOf<typeof activity.$Infer.Entities, "order">` for the
+input shape and `MetadataOf<typeof activity.$Infer.Entities, "order">` for
+the output. A schema can supply a default when metadata is missing.
+An output of `undefined` is stored as `null`.
+
+Validation also runs with `strict: false` and in disabled mode. Keep output
+JSON-compatible for database adapters. Reads return stored data without
+revalidating it, so account for older rows when adding a schema.
+
+## Type-only metadata
+
+For compile-time checks alone, use a plain object cast. Metadata remains
+optional and nullable, and TypeScript checks its shape when provided.
+
+```ts
+const user = defineEntity({
+  actions: ["logged_in"],
+  metadata: {} as { ip: string; userAgent: string },
+});
+```
+
+Without a schema or cast, metadata defaults to `Record<string, unknown>`.
 
 ## `defineEntity` helper
 

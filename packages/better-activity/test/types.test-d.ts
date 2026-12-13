@@ -3,10 +3,17 @@
  * `expectTypeOf` / `// @ts-expect-error` comments do the verification.
  */
 
+import { type } from "arktype";
+import { z } from "zod";
 import { describe, expectTypeOf, it } from "vitest";
 import { betterActivity } from "../src/better-activity";
 import { memoryAdapter } from "../src/adapters/memory";
-import type { ActionOf, EntityName, MetadataOf } from "../src/types";
+import type {
+  ActionOf,
+  EntityName,
+  MetadataInputOf,
+  MetadataOf,
+} from "../src/types";
 
 const activity = betterActivity({
   database: memoryAdapter({}),
@@ -61,6 +68,57 @@ describe("type inference", () => {
 
   it("save() accepts known entity + action", () => {
     activity.save({ entity: "user", entityId: "u1", action: "logged_in" });
-    activity.save({ entity: "project", entityId: "p1", action: "member_added" });
+    activity.save({
+      entity: "project",
+      entityId: "p1",
+      action: "member_added",
+    });
   });
+});
+
+it("infers schema inputs and transformed outputs per entity", () => {
+  const order = { entity: "order", entityId: "1", action: "paid" } as const;
+  const user = { entity: "user", entityId: "2", action: "joined" } as const;
+  const activity = betterActivity({
+    database: memoryAdapter({}),
+    entities: {
+      order: {
+        actions: ["paid"],
+        metadata: z.object({ amount: z.string().transform(Number) }),
+      },
+      user: {
+        actions: ["joined"],
+        metadata: type({ name: "string" }),
+      },
+      legacy: { actions: ["created"] },
+    },
+    beforeSave({ input }) {
+      if (input.entity === "order")
+        expectTypeOf(input.metadata.amount).toBeString();
+    },
+    afterSave({ record }) {
+      if (record.entity === "order")
+        expectTypeOf(record.metadata.amount).toBeNumber();
+    },
+  });
+  type Registry = typeof activity.$Infer.Entities;
+  expectTypeOf<MetadataInputOf<Registry, "order">>().toEqualTypeOf<{
+    amount: string;
+  }>();
+  expectTypeOf<MetadataOf<Registry, "order">>().toEqualTypeOf<{
+    amount: number;
+  }>();
+  expectTypeOf<MetadataOf<Registry, "legacy">>().toEqualTypeOf<
+    Record<string, unknown>
+  >();
+  // @ts-expect-error metadata required
+  activity.save(order);
+  // @ts-expect-error input is a string before transformation
+  activity.save({ ...order, metadata: { amount: 1 } });
+  // @ts-expect-error ArkType requires a string
+  activity.save({ ...user, metadata: { name: 1 } });
+  // @ts-expect-error cannot mix metadata across entities
+  activity.saveMany([{ ...user, metadata: { amount: "1" } }]);
+  // @ts-expect-error null is not valid for this schema
+  activity.save({ ...user, metadata: null });
 });

@@ -5,18 +5,16 @@
  *   - entity names
  *   - per-entity action constraints
  *   - per-entity metadata types
- *
- * The trick: `<const O extends BetterActivityOptions>(opts: O & {})`.
- *
- *  - `const O` preserves the literal types of nested arrays/tuples (so
- *    `actions: ["created", "logged_in"]` becomes the literal tuple, not
- *    `string[]`).
- *  - `Options & {}` (a no-op intersection) forces TS to keep the narrowed
- *    type instead of collapsing to the constraint.
  */
 
 import type { DBAdapter } from "./adapter";
-import { HookAbortedError, UnknownActionError, UnknownEntityError } from "./errors";
+import { isMetadataSchema } from "./types";
+import {
+  HookAbortedError,
+  MetadataValidationError,
+  UnknownActionError,
+  UnknownEntityError,
+} from "./errors";
 import { decodeCursor, encodeCursor, generateActivityId } from "./id";
 import { applyRedaction } from "./redact";
 import type {
@@ -66,16 +64,13 @@ function isAdapterCreator(
  * ```
  */
 export function betterActivity<
-  const O extends BetterActivityOptions,
->(options: O & {}): BetterActivity<
-  O extends BetterActivityOptions<infer E> ? E : EntitiesConfig
-> {
-  type E = O extends BetterActivityOptions<infer X> ? X : EntitiesConfig;
+  const E extends EntitiesConfig = EntitiesConfig,
+>(options: BetterActivityOptions<E>): BetterActivity<E> {
   const resolved: BetterActivityOptions<E> = {
     tableName: "activity",
     strict: true,
     debugLogs: false,
-    ...(options as unknown as BetterActivityOptions<E>),
+    ...options,
   };
 
   const adapter: DBAdapter = isAdapterCreator(resolved.database!)
@@ -98,9 +93,17 @@ export function betterActivity<
     }
   }
 
-  function normalize(
-    input: SaveInput<E, EntityName<E>>,
-  ): Record<string, unknown> {
+  async function normalize(input: SaveInput<E>): Promise<Record<string, unknown>> {
+    const schema = resolved.entities?.[input.entity]?.metadata;
+    let metadata: unknown = input.metadata;
+    if (isMetadataSchema(schema)) {
+      const result = await schema["~standard"].validate(metadata);
+      if (result.issues) {
+        throw new MetadataValidationError(input.entity, input.action, result.issues);
+      }
+      metadata = result.value;
+    }
+
     const id = input.id ?? (resolved.generateId
       ? resolved.generateId({ entity: input.entity as string })
       : generateActivityId());
@@ -111,7 +114,7 @@ export function betterActivity<
       action: input.action,
       actorId: input.actorId ?? null,
       actorType: input.actorType ?? null,
-      metadata: input.metadata ?? null,
+      metadata: metadata ?? null,
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,
       requestId: input.requestId ?? null,
@@ -153,13 +156,13 @@ export function betterActivity<
     adapter,
     $Infer: undefined as never,
 
-    async save<K extends EntityName<E>>(input: SaveInput<E, K>) {
+    async save<K extends EntityName<E>>(input: SaveInput<E> & { entity: K }) {
       if (resolved.disabled) {
-        return normalize(input as SaveInput<E, EntityName<E>>) as never;
+        return normalize(input) as never;
       }
-      validate(input as SaveInput<E, EntityName<E>>);
-      await runBeforeHooks(input as SaveInput<E, EntityName<E>>);
-      const row = normalize(input as SaveInput<E, EntityName<E>>);
+      validate(input);
+      await runBeforeHooks(input);
+      const row = await normalize(input);
       const created = await adapter.create<Record<string, unknown>, ActivityRecord<E, K>>({
         model: tableName,
         data: row,
@@ -172,11 +175,11 @@ export function betterActivity<
     async saveMany(inputs) {
       if (inputs.length === 0) return [];
       if (resolved.disabled) {
-        return inputs.map((i) => normalize(i)) as never;
+        return Promise.all(inputs.map(normalize)) as never;
       }
       for (const i of inputs) validate(i);
       await Promise.all(inputs.map((i) => runBeforeHooks(i)));
-      const rows = inputs.map((i) => normalize(i));
+      const rows = await Promise.all(inputs.map(normalize));
       const created = await adapter.createMany<Record<string, unknown>, ActivityRecord<E, EntityName<E>>>({
         model: tableName,
         data: rows,

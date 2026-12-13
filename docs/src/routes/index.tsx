@@ -21,6 +21,7 @@ import { CopyButton, Example } from "@/components/landing/example";
 import { AdapterMap, EventDemos } from "@/components/landing/modules";
 import { Pipeline } from "@/components/landing/pipeline";
 import { Stream } from "@/components/landing/stream";
+import { TypeSafety } from "@/components/landing/type-safety";
 import { UseCases } from "@/components/landing/use-cases";
 import { appName, gitConfig } from "@/lib/shared";
 import css from "@/styles/landing.css?url";
@@ -151,7 +152,7 @@ function Home() {
               <motion.h1 variants={enter}>
                 Type-safe activity logs
                 <br />
-                for <span className="highlight">TypeScript.</span>
+                for <span className="highlight">TypeScript</span>
               </motion.h1>
               <motion.p variants={enter}>
                 An open-source library for activity feeds and audit logs.
@@ -176,6 +177,7 @@ function Home() {
             <Example paused={stopped} onToggle={() => setPaused(!stopped)} />
           </motion.div>
           <UseCases />
+          <TypeSafety />
           <AdapterMap />
           <section className="features">
             <div className="wrap">

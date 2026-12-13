@@ -1,7 +1,49 @@
 import { Hono } from "hono";
-import { activity } from "../activity";
+import {
+  MetadataValidationError,
+  UnknownActionError,
+  UnknownEntityError,
+} from "better-activity";
+import { z } from "zod";
+import { activity, inMemory } from "../activity";
 
 const demo = new Hono();
+
+const page = Bun.file(new URL("../playground.html", import.meta.url));
+demo.get("/", async (c) =>
+  c.html(
+    (await page.text()).replace(
+      "{{storage}}",
+      inMemory ? "In memory" : "PostgreSQL",
+    ),
+  ),
+);
+
+demo.onError((error, c) => {
+  if (error instanceof MetadataValidationError) {
+    return c.json(
+      {
+        code: error.code,
+        entity: error.entity,
+        action: error.action,
+        issues: error.issues.map(({ message, path }) => ({
+          message,
+          path: path?.map((part) =>
+            typeof part === "object" ? part.key : part,
+          ),
+        })),
+      },
+      422,
+    );
+  }
+  if (
+    error instanceof UnknownActionError ||
+    error instanceof UnknownEntityError
+  ) {
+    return c.json({ code: error.code, message: error.message }, 400);
+  }
+  throw error;
+});
 
 // Seed some activity events for testing
 demo.post("/seed", async (c) => {
@@ -39,7 +81,7 @@ demo.post("/seed", async (c) => {
       entityId: "user_2",
       action: "created",
       actorId: "user_1",
-      metadata: { email: "bob@example.com", role: "member" },
+      metadata: { email: "Bob@example.com" },
     },
   ]);
   return c.json({ seeded: 5 });
@@ -92,28 +134,22 @@ demo.get("/activity/count", async (c) => {
   return c.json({ count: n });
 });
 
-// Record a custom event
+// Check the HTTP envelope here. The SDK validates the entity, action and
+// metadata together, including transforms, exactly once at the write boundary.
+const envelope = z.object({
+  entity: z.string(),
+  entityId: z.string().min(1),
+  action: z.string(),
+  actorId: z.string().optional(),
+  metadata: z.unknown().optional(),
+});
+
 demo.post("/activity", async (c) => {
-  const body = await c.req.json<{
-    entity: "user" | "post";
-    entityId: string;
-    action:
-      | "created"
-      | "updated"
-      | "deleted"
-      | "logged_in"
-      | "logged_out"
-      | "password_changed";
-    actorId?: string;
-    metadata?: Record<string, unknown>;
-  }>();
-  const record = await activity.save({
-    entity: body.entity,
-    entityId: body.entityId,
-    action: body.action,
-    actorId: body.actorId,
-    metadata: body.metadata,
-  });
+  const input = envelope.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ issues: input.error.issues }, 400);
+  const record = await activity.save(
+    input.data as typeof activity.$Infer.SaveInput,
+  );
   return c.json(record, 201);
 });
 

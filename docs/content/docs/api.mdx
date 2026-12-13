@@ -30,20 +30,22 @@ await activity.save({
 | `action`     | declared action            | yes      | Must be in `entities[entity].actions`.                           |
 | `actorId`    | `string \| null`           | no       | Who performed the action.                                        |
 | `actorType`  | `string \| null`           | no       | Free-form actor classifier (e.g. `"user"`, `"system"`).          |
-| `metadata`   | per-entity metadata        | no       | Typed by `entities[entity].metadata`.                            |
+| `metadata`   | per-entity metadata        | varies   | Required when the schema rejects `undefined`.                     |
 | `ip`         | `string \| null`           | no       | Request IP.                                                      |
 | `userAgent`  | `string \| null`           | no       | Request user agent.                                              |
 | `requestId`  | `string \| null`           | no       | Trace correlation id.                                            |
 | `id`         | `string`                   | no       | Override the auto-generated id.                                  |
 | `createdAt`  | `Date`                     | no       | Override the auto-generated timestamp.                           |
 
-Returns the persisted `ActivityRecord`.
+Returns the persisted `ActivityRecord` with transformed metadata.
+Invalid metadata throws `MetadataValidationError` with code `INVALID_METADATA`.
+See [metadata validation](/docs/entities#validate-event-metadata).
 
 ## `saveMany`
 
 Bulk-insert events in a single round-trip. Accepts an array of the same
 inputs as `save`. All `beforeSave` hooks fire in parallel before the
-batch is committed.
+batch is committed. If metadata validation fails, no events are written.
 
 ```ts
 await activity.saveMany([
